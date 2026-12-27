@@ -2,7 +2,7 @@ import {Redis} from '@upstash/redis'
 import {randomUUID} from 'node:crypto'
 import {newGame,act,view,State} from '../game.js'
 type P={id:string;token:string;name:string;seen:number}
-type Room={code:string;host:string;players:P[];game?:State;used:string[]}
+type Room={code:string;host:string;players:P[];game?:State;used:string[];scores?:Record<string,number>}
 const on=(p:P)=>Date.now()-p.seen<12000
 const json=(x:unknown)=>Response.json(x)
 export async function POST(req:Request){
@@ -45,13 +45,14 @@ export async function POST(req:Request){
     const host=r.host===p.id
     if(e==='leave'&&!r.game)r.players=r.players.filter(x=>x!==p)
     if(e==='act'&&r.game&&b.d)act(r.game,p.id,b.d,host)
-    if(e==='lobby'&&host)r.game=undefined
+    if(e==='lobby'&&host){r.scores=r.game?.scores??r.scores;r.game=undefined}
     if(e==='start'&&host&&(!r.game||r.game.phase==='end')){
       const list=r.players.filter(on)
       if(list.length<3)return json({fail:'need3'})
       r.players=list
       const used=new Set(r.used),x=b.d??{}
-      r.game=newGame(list.map(({id,name})=>({id,name})),{traitors:Number(x.traitors)||1,cat:Number(x.cat),level:x.level?1:0,time:[0,30,60,90].includes(x.time)?x.time:60},used)
+      r.scores=r.game?.scores??r.scores
+      r.game=newGame(list.map(({id,name})=>({id,name})),{traitors:Number(x.traitors)||1,cat:Number(x.cat),level:x.level?1:0,time:[0,30,60,90].includes(x.time)?x.time:60,mode:[1,2,3].includes(x.mode)?x.mode:0},used,r.scores)
       r.used=[...used]
     }
     await db.set(k,r,{ex:21600})
