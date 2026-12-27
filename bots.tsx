@@ -1,6 +1,7 @@
 import {useState,useEffect,useRef} from 'react'
 import {CATS} from './words.js'
-import {newGame,act,State} from './game.js'
+import {newGame,act,view,State} from './game.js'
+import {tr as i18n} from './i18n.ts'
 type L='hu'|'de'|'it'
 const ix=(l:L)=>['hu','de','it'].indexOf(l)
 // kategóriánként 12 szó (a words.ts sorrendjében), szavanként "hu|de|it", nyelvenként 2 utalás
@@ -29,7 +30,7 @@ type M={who:string;f:(l:L)=>string}
 
 export default function Bots({lang}:{lang:L}){
   const t=(k:keyof typeof X)=>X[k][ix(lang)]
-  const[n,setN]=useState(3),[g,setG]=useState<State|null>(null),[msgs,setMsgs]=useState<M[]>([]),[text,setText]=useState(''),[,tick]=useState(0)
+  const[n,setN]=useState(3),[mode,setMode]=useState(0),[g,setG]=useState<State|null>(null),[msgs,setMsgs]=useState<M[]>([]),[text,setText]=useState(''),[,tick]=useState(0)
   const sus=useRef<Record<string,number>>({}),timers=useRef<number[]>([]),used=useRef(new Set<string>()),box=useRef<HTMLDivElement>(null)
   const stop=()=>{timers.current.forEach(clearTimeout);timers.current=[]}
   useEffect(()=>stop,[])
@@ -37,16 +38,16 @@ export default function Bots({lang}:{lang:L}){
   const later=(ms:number,fn:()=>void)=>{timers.current.push(window.setTimeout(fn,ms))}
   const say=(who:string,f:(l:L)=>string)=>setMsgs(m=>[...m,{who,f}])
   const hints=(s:State,first:boolean)=>s.players.slice(1).filter(p=>!s.out.includes(p.id)).forEach((p,i)=>later((i+1)*1300,()=>{
-    const tr=s.traitors.includes(p.id),v=pick(vague)
+    const bad=s.traitors.includes(p.id),ch=bad&&s.s.mode===1,tr=(bad&&!ch)||p.id===s.jester,v=pick(vague)
     sus.current[p.id]=(sus.current[p.id]||0)+(tr?1.5:0)
     const k=(i+(first?0:1))%2
-    say(p.name,l=>tr||i>1&&first?v[ix(l)]:H[s.cat][s.word][ix(l)][k]+'.')
+    say(p.name,l=>tr||i>1&&first?v[ix(l)]:H[s.cat][ch?s.word^1:s.word][ix(l)][k]+'.')
   }))
-  const start=()=>{stop();const s=newGame([{id:'0',name:t('you')},...NAMES.slice(0,n).map((name,i)=>({id:String(i+1),name}))],{traitors:1,cat:-1,level:0,time:0},used.current)
+  const start=()=>{stop();const s=newGame([{id:'0',name:t('you')},...NAMES.slice(0,n).map((name,i)=>({id:String(i+1),name}))],{traitors:1,cat:-1,level:0,time:0,mode},used.current,g?.scores)
     s.players.forEach(p=>act(s,p.id,{type:'seen'},true));sus.current={};setMsgs([]);setG(s);hints(s,true)}
-  if(!g)return<div className="space-y-3"><label className="block">{t('n')}<select className="field mt-1" value={n} onChange={e=>setN(+e.target.value)}>{[2,3,4,5,6,7].map(i=><option key={i}>{i}</option>)}</select></label><button className="btn" onClick={start}>{t('go')}</button></div>
+  if(!g)return<div className="space-y-3"><label className="block">{i18n(lang,'mode')}<select className="field mt-1" value={mode} onChange={e=>setMode(+e.target.value)}>{i18n(lang,'modes').split(',').map((m,i)=><option key={i} value={i}>{m}</option>)}</select></label><p className="text-sm opacity-70">{i18n(lang,'help').split(';')[mode]}</p><label className="block">{t('n')}<select className="field mt-1" value={n} onChange={e=>setN(+e.target.value)}>{[2,3,4,5,6,7].map(i=><option key={i}>{i}</option>)}</select></label><button className="btn" onClick={start}>{t('go')}</button></div>
   const word=(w:number,l:L)=>CATS[g.cat][w].split('|')[ix(l)]
-  const tr=g.traitors.includes('0'),bots=g.players.slice(1)
+  const me=view(g,'0'),tr=me.traitor,bots=g.players.slice(1)
   const send=()=>{
     const m=text.trim();if(!m)return;setText('');say(g.players[0].name,()=>m)
     const low=m.toLowerCase()
@@ -68,14 +69,14 @@ export default function Bots({lang}:{lang:L}){
     if((g.phase as string)==='guess'&&g.accused!=='0')act(g,g.accused,{type:'guess',word:Math.random()<.33?g.word:g.options.find(w=>w!==g.word)!},true)
     tick(x=>x+1)
   }
-  const won=(g.winner==='traitor')===tr
+  const won=g.winner==='jester'?g.jester==='0':(g.winner==='traitor')===g.traitors.includes('0')
   return<div className="space-y-3">
-    <p className="card !py-3">{tr?t('T'):<>{t('I')} <b className="neon text-xl">{word(g.word,lang)}</b></>}</p>
+    <p className="card !py-3">{tr?t('T'):<>{t('I')} <b className="neon text-xl">{word(me.word,lang)}</b></>}{me.jester&&<span className="block text-amber-300">{i18n(lang,'youJ')}</span>}</p>
     <div ref={box} className="field h-56 overflow-y-auto space-y-1">{msgs.map((m,i)=><p key={i} className="break-words"><b className="text-rose-400">{m.who}:</b> {m.f(lang)}</p>)}</div>
     {g.phase==='talk'&&<><form className="flex gap-2" onSubmit={e=>{e.preventDefault();send()}}><input className="field" maxLength={120} placeholder={t('ph')} value={text} onChange={e=>setText(e.target.value)}/><button className="btn !w-auto">{t('send')}</button></form>
       <button className="btn alt" onClick={()=>{stop();act(g,'0',{type:'startVote'},true);tick(x=>x+1)}}>{t('open')}</button></>}
     {g.phase==='vote'&&<><p>{t('vote')}</p>{bots.filter(p=>!g.cands.length||g.cands.includes(p.id)).map(p=><button key={p.id} className="btn alt" onClick={()=>vote(p.id)}>{p.name}</button>)}</>}
     {g.phase==='guess'&&<><p>{t('guess')}</p>{g.options.map(w=><button key={w} className="btn alt" onClick={()=>{act(g,'0',{type:'guess',word:w},true);tick(x=>x+1)}}>{word(w,lang)}</button>)}</>}
-    {g.phase==='end'&&<div className="card win space-y-3"><h2 className="neon text-3xl font-black">{t(won?'w':'l')}</h2><p>{t('who')}: <b>{g.players.find(p=>g.traitors.includes(p.id))!.name}</b></p><p>{t('I')} <b>{word(g.word,lang)}</b></p><button className="btn" onClick={start}>{t('go')}</button></div>}
+    {g.phase==='end'&&<div className="card win space-y-3"><h2 className="neon text-3xl font-black">{t(won?'w':'l')}</h2>{g.winner==='jester'&&<p>{i18n(lang,'wJ')}</p>}{g.s.mode===3&&<p>{i18n(lang,'score')}: {g.players.map(p=>`${p.name} ${g.scores[p.id]||0}`).join(', ')}</p>}<p>{t('who')}: <b>{g.players.find(p=>g.traitors.includes(p.id))!.name}</b></p><p>{t('I')} <b>{word(g.word,lang)}</b></p><button className="btn" onClick={start}>{t('go')}</button><button className="btn alt" onClick={()=>{stop();setG(null)}}>{i18n(lang,'mode')}</button></div>}
   </div>
 }

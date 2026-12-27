@@ -17,6 +17,7 @@ function Config({t,n,s,set}:{t:T;n:number;s:Settings;set:(s:Settings)=>void}){
   const sel=(label:Key,k:keyof Settings,opts:[number,string][])=><label className="block text-sm">{t(label)}
     <select className="field mt-1" value={s[k]} onChange={e=>set({...s,[k]:+e.target.value})}>{opts.map(([v,x])=><option key={v} value={v}>{x}</option>)}</select></label>
   return<div className="space-y-3">
+    {sel('mode','mode',t('modes').split(',').map((m,i)=>[i,m]))}<p className="text-sm opacity-70">{t('help').split(';')[s.mode]}</p>
     {sel('traitors','traitors',[1,2,3].slice(0,maxTraitors(n)).map(i=>[i,String(i)]))}
     {sel('cat','cat',t('cats').split(',').map((c,i)=>[i<8?i:-1,c]))}
     {sel('level','level',[[0,t('easy')],[1,t('hard')]])}
@@ -36,7 +37,7 @@ function Role({v,t,lang,name,done}:{v:View;t:T;lang:Lang;name:string;done:()=>vo
   const[open,setOpen]=useState(false)
   return<div className="card space-y-5"><h2 className="text-2xl font-black break-words">{name}</h2>
     {open?<><p className="text-lg">{v.traitor?t('youT'):t('youI')}</p>{!v.traitor&&<p className="neon text-3xl font-black break-words">{word(v.cat,v.word,lang)}</p>}
-      <Btn onClick={done}><EyeOff/>{t('hide')}</Btn></>:<Btn onClick={()=>setOpen(true)}><Eye/>{t('show')}</Btn>}</div>
+      {v.jester&&<p className="font-bold text-amber-300">{t('youJ')}</p>}<Btn onClick={done}><EyeOff/>{t('hide')}</Btn></>:<Btn onClick={()=>setOpen(true)}><Eye/>{t('show')}</Btn>}</div>
 }
 
 function Board({v,me,t,lang,send,host,local}:{v:View;me:string;t:T;lang:Lang;send:(a:Action)=>void;host:boolean;local:boolean}){
@@ -54,17 +55,19 @@ function Board({v,me,t,lang,send,host,local}:{v:View;me:string;t:T;lang:Lang;sen
     {v.voted.includes(me)||v.out.includes(me)?wait:pass(<div className="space-y-2"><h2 className="text-center font-bold">{name(me)}: {t('vote')}</h2>
       {v.players.filter(p=>p.id!==me&&!v.out.includes(p.id)&&(!v.cands.length||v.cands.includes(p.id))).map(p=><Btn alt key={p.id} onClick={()=>send({type:'vote',target:p.id})}>{p.name}</Btn>)}</div>)}{skip}</div>
   if(v.phase==='guess')return<div className="space-y-3">{me===v.accused?pass(<div className="space-y-3"><h2 className="neon text-center text-2xl font-black">{t('guess')}</h2>{v.options.map(w=><Btn alt key={w} onClick={()=>send({type:'guess',word:w})}>{word(v.cat,w,lang)}</Btn>)}</div>):<p className="card">{t('guessing')} <b>{name(v.accused)}</b></p>}{skip}</div>
-  return<div className="card win space-y-4"><Trophy className="mx-auto text-amber-300" size={72}/><h2 className="neon text-3xl font-black">{t(v.winner==='innocent'?'wI':'wT')}</h2>
+  return<div className="card win space-y-4"><Trophy className="mx-auto text-amber-300" size={72}/><h2 className="neon text-3xl font-black">{t(v.winner==='innocent'?'wI':v.winner==='jester'?'wJ':'wT')}</h2>
+    {v.jesterId&&<p>{t('modes').split(',')[2]}: <b>{name(v.jesterId)}</b></p>}
+    {v.mode===3&&<p>{t('score')}: {v.players.map(p=>`${p.name} ${v.scores[p.id]||0}`).join(', ')}</p>}
     <p>{t('who')}: <b>{v.traitors.map(name).join(', ')}</b></p><p>{t('word')}: <b>{word(v.cat,v.word,lang)}</b></p>
     <p className="text-sm">{t('votes')}: {Object.entries(v.tally).map(([id,n])=>`${name(id)} ${n}`).join(', ')}</p></div>
 }
 
-const defaults:Settings={traitors:1,cat:-1,level:0,time:60}
+const defaults:Settings={traitors:1,cat:-1,level:0,time:60,mode:0}
 
 function Local({t,lang}:{t:T;lang:Lang}){
   const[names,setNames]=useState<string[]>(['','','']),[s,setS]=useState(defaults),[g,setG]=useState<State|null>(null),[,tick]=useState(0)
   const used=useRef(new Set<string>())
-  const start=()=>setG(newGame(names.map((n,i)=>({id:String(i),name:n.trim()||`${t('player')} ${i+1}`})),s,used.current))
+  const start=()=>setG(newGame(names.map((n,i)=>({id:String(i),name:n.trim()||`${t('player')} ${i+1}`})),s,used.current,g?.scores))
   if(!g)return<div className="space-y-3"><label className="block text-sm">{t('count')}
       <select className="field mt-1" value={names.length} onChange={e=>setNames(Array.from({length:+e.target.value},(_,i)=>names[i]??''))}>{Array.from({length:10},(_,i)=><option key={i}>{i+3}</option>)}</select></label>
     {names.map((n,i)=><input key={i} className="field" maxLength={20} placeholder={`${t('player')} ${i+1}`} value={n} onChange={e=>setNames(names.map((x,j)=>j===i?e.target.value:x))}/>)}

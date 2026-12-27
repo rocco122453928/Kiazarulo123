@@ -54,6 +54,12 @@ need3:['Legalább 3 játékos kell.','Mindestens 3 Spieler nötig.','Servono alm
 needName:['Adj meg egy nevet!','Bitte Namen eingeben!','Inserisci un nome!'],
 noDb:['Hiányzik az adatbázis (Upstash).','Datenbank fehlt (Upstash).','Manca il database (Upstash).'],
 busy:['Próbáld újra.','Bitte erneut versuchen.','Riprova.'],
+mode:['Játékmód','Spielmodus','Modalità'],
+modes:['Klasszikus,Kaméleon,Bohóc,Pontverseny','Klassisch,Chamäleon,Narr,Punktejagd','Classica,Camaleonte,Giullare,A punti'],
+help:['Az áruló tudja, hogy áruló.;Az áruló egy másik szót kap, és nem tudja, hogy ő az.;Egy ártatlan a Bohóc: akkor nyer egyedül, ha őt szavazzák ki.;Körökön át gyűlnek a pontok: ártatlan győzelem 2, áruló győzelem 3.','Der Verräter weiß, dass er es ist.;Der Verräter bekommt ein anderes Wort und weiß es nicht.;Ein Unschuldiger ist der Narr: Er gewinnt allein, wenn er rausgewählt wird.;Punkte über mehrere Runden: Unschuldige 2, Verräter 3.','Il traditore sa di esserlo.;Il traditore riceve un’altra parola e non sa di esserlo.;Un innocente è il Giullare: vince da solo se viene eliminato.;Punti su più turni: innocenti 2, traditori 3.'],
+youJ:['Te vagy a Bohóc! Szavaztasd ki magad.','Du bist der Narr! Lass dich rauswählen.','Sei il Giullare! Fatti eliminare.'],
+wJ:['A Bohóc nyert!','Der Narr gewinnt!','Vince il Giullare!'],
+score:['Pontok','Punkte','Punti'],
 }
 export type Key=keyof typeof T
 export const tr=(l:Lang,k:Key)=>T[k][['hu','de','it'].indexOf(l)]
